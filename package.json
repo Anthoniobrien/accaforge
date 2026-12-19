@@ -1,0 +1,19 @@
+{
+  "name": "accaforge",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Multi-sport accumulator analysis dashboard: de-vigged probabilities, CLV & calibration tracking, fractional-Kelly sizing and Monte Carlo drawdowns.",
+  "license": "MIT",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/input.css -o ./assets/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./src/input.css -o ./assets/css/app.css --watch",
+    "test": "node --test",
+    "start": "npx --yes serve -l 5173 ."
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

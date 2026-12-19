@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AccaForge: a multi-sport accumulator analysis dashboard with de-vigged probabilities, CLV and calibration tracking, and fractional-Kelly risk sizing." />
+  <title>AccaForge Live v3 — Multi-Sport Props, CLV Lab &amp; Kelly Risk Engine</title>
+  <!-- Load Inter & JetBrains Mono for quantitative typography and tabular numerals -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%2310B981%22/%3E%3Cpath d=%22M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z%22 fill=%22%23090D12%22/%3E%3C/svg%3E" />
+</head>
+<body class="min-h-screen bg-[#090D12] text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden pb-24 lg:pb-10">
+
+  <!-- ==================== 1. TOP BAR ==================== -->
+  <header class="sticky top-0 z-30 bg-[#090D12]/95 backdrop-blur-md border-b border-[#1F2937]">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          <svg class="w-5 h-5 text-[#090D12]" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">
+              Acca<span class="text-emerald-400">Forge</span>
+            </h1>
+            <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
+              LIVE V3
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">
+            Multi-Sport Props · SQLite CLV &amp; Calibration Lab · Quarter-Kelly &amp; Monte Carlo
+          </p>
+        </div>
+      </div>
+
+      <!-- API URL, Region, Connection Pill & Slate Badge -->
+      <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+        <div class="flex items-center rounded-xl bg-[#0F141B] border border-[#1F2937] focus-within:border-emerald-500/70 transition flex-1 sm:flex-none">
+          <span class="pl-3 pr-1.5 text-[11px] font-bold text-slate-400 select-none shrink-0">API</span>
+          <input id="inputApiBase" type="text" value="http://localhost:3011" aria-label="Backend API URL"
+            class="w-full sm:w-52 bg-transparent py-2 pr-3 text-xs font-mono tabular-nums text-slate-100 focus:outline-none" />
+        </div>
+
+        <select id="selectCountry" aria-label="Football.com Region"
+          class="px-3 py-2 rounded-xl bg-[#0F141B] border border-[#1F2937] text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer">
+          <option value="ng">Nigeria (ng)</option>
+          <option value="gh">Ghana (gh)</option>
+        </select>
+
+        <div class="flex items-center gap-1.5">
+          <span id="connStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border bg-[#0F141B] border-[#1F2937] text-slate-300">
+            <span id="connStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="connStatusText">Checking</span>
+          </span>
+          <button id="btnCheckConn" type="button"
+            class="px-3 py-2 rounded-xl bg-[#0F141B] hover:bg-[#151C26] border border-[#1F2937] text-xs font-semibold text-slate-200 transition cursor-pointer">
+            Check
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTAINER ==================== -->
+  <main class="max-w-[1600px] mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+    <!-- HTTPS Mixed-Content / Offline Helper Banner -->
+    <div id="httpsNoticeBanner" class="hidden rounded-2xl bg-sky-500/10 border border-sky-500/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-5 h-5 text-sky-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+        </svg>
+        <p id="httpsNoticeText" class="text-xs leading-relaxed text-sky-100/90">
+          <strong class="text-sky-300">Preview / Offline Mode:</strong> Running with the pre-loaded multi-sport &amp; props sample slate plus local demo CLV tracking. Open locally with Docker Desktop or enter your Render <span class="font-mono">https://</span> URL to connect live.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnRetryFromBanner" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 text-xs font-semibold transition cursor-pointer">Retry</button>
+        <button id="btnDismissBanner" type="button" class="p-1.5 rounded-xl text-sky-300/80 hover:text-sky-200 hover:bg-sky-500/15 transition cursor-pointer" aria-label="Dismiss">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 2. CONTROL DECK ==================== -->
+    <section class="rounded-2xl bg-[#0F141B] border border-[#1F2937] shadow-xl shadow-black/30 overflow-hidden">
+
+      <!-- Control Deck Header: Sport Switcher + Slate Badge -->
+      <div class="px-4 sm:px-5 py-3 border-b border-[#1F2937] bg-[#090D12]/60 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#090D12] border border-[#1F2937]" role="tablist" aria-label="Sport Switcher">
+          <button type="button" data-sport="all" class="sport-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">All Sports</button>
+          <button type="button" data-sport="football" class="sport-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-sky-300 border border-transparent">⚽ Football</button>
+          <button type="button" data-sport="basketball" class="sport-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-amber-300 border border-transparent">🏀 Basketball</button>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <span id="slateSourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span>Sample Slate — Click Scan Live Odds for Fresh Data</span>
+          </span>
+          <button id="btnToggleFilters" type="button" class="lg:hidden px-2.5 py-1 rounded-lg bg-[#151C26] border border-[#1F2937] text-xs font-semibold text-emerald-400 cursor-pointer">
+            Hide
+          </button>
+        </div>
+      </div>
+
+      <!-- Control Deck Body -->
+      <div id="filterPanelBody" class="p-4 sm:p-5 space-y-4">
+
+        <!-- DEEP PROP MARKETS BAR -->
+        <div class="rounded-xl bg-[#151C26]/70 border border-[#1F2937] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-white cursor-pointer select-none">
+              <input id="chkIncludeProps" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+              <span>Deep Scan Stat Props</span>
+            </label>
+            <div id="propCategoryPills" class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-prop-cat="goal_kicks"
+                class="prop-cat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-sky-500/15 border-sky-500/40 text-sky-300 transition cursor-pointer">
+                ⚽ Goal Kicks (Football)
+              </button>
+              <button type="button" data-prop-cat="three_pointers"
+                class="prop-cat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-amber-500/15 border-amber-500/40 text-amber-300 transition cursor-pointer">
+                🏀 Total 3-Pointers (Basketball)
+              </button>
+              <button type="button" data-prop-cat="rebounds"
+                class="prop-cat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-amber-500/15 border-amber-500/40 text-amber-300 transition cursor-pointer">
+                🏀 Total Rebounds (Basketball)
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="selectMaxPropEvents" class="text-[11px] font-semibold text-slate-400">Max Prop Events:</label>
+            <select id="selectMaxPropEvents" class="px-2.5 py-1 rounded-lg bg-[#090D12] border border-[#1F2937] text-xs font-mono font-bold text-emerald-400 focus:outline-none cursor-pointer">
+              <option value="15">15</option>
+              <option value="25" selected>25</option>
+              <option value="40">40</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- STATISTICAL PROBABILITY CONTROLS -->
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-3 items-end">
+            <div class="lg:col-span-2">
+              <label for="inputMinProb" class="block text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1.5">Min Prob %</label>
+              <div class="relative">
+                <input id="inputMinProb" type="number" step="1" min="5" max="98" value="60"
+                  class="w-full pl-3 pr-7 py-2 rounded-xl bg-[#090D12] border border-sky-500/35 text-sm font-mono tabular-nums font-extrabold text-sky-300 focus:outline-none focus:border-sky-400" />
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-500">%</span>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2">
+              <label for="inputMaxProb" class="block text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1.5">Max Prob %</label>
+              <div class="relative">
+                <input id="inputMaxProb" type="number" step="1" min="10" max="99" value="85"
+                  class="w-full pl-3 pr-7 py-2 rounded-xl bg-[#090D12] border border-sky-500/35 text-sm font-mono tabular-nums font-extrabold text-sky-300 focus:outline-none focus:border-sky-400" />
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-500">%</span>
+              </div>
+            </div>
+
+            <div class="col-span-2 sm:col-span-2 lg:col-span-4">
+              <label for="selectStatBasis" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Stat Basis</label>
+              <select id="selectStatBasis" class="w-full px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-sky-400 cursor-pointer">
+                <option value="consensus" selected>Consensus (De-Vig + Model)</option>
+                <option value="fair">Power De-Vig Fair %</option>
+                <option value="model">Poisson / Gaussian Model %</option>
+              </select>
+            </div>
+
+            <div class="col-span-2 sm:col-span-2 lg:col-span-4">
+              <label for="selectMaxVig" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Max Vig (Margin) %</label>
+              <select id="selectMaxVig" class="w-full px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-sky-400 cursor-pointer">
+                <option value="6">&le; 6% (Sharp)</option>
+                <option value="8">&le; 8% (Standard)</option>
+                <option value="12" selected>&le; 12% (Props Friendly)</option>
+                <option value="15">&le; 15% (Wide)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Probability Presets + Implied Fair Odds -->
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">Prob Presets:</span>
+              <button type="button" data-prob-min="78" data-prob-max="90" class="prob-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer">Ultra-Safe 78–90%</button>
+              <button type="button" data-prob-min="70" data-prob-max="82" class="prob-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-sky-500/50 hover:text-sky-300 transition cursor-pointer">Core 70–82%</button>
+              <button type="button" data-prob-min="60" data-prob-max="75" class="prob-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-sky-500/50 hover:text-sky-300 transition cursor-pointer">Balanced 60–75%</button>
+              <button type="button" data-prob-min="50" data-prob-max="65" class="prob-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-amber-500/50 hover:text-amber-300 transition cursor-pointer">Value 50–65%</button>
+              <button type="button" data-prob-min="40" data-prob-max="95" class="prob-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-slate-500 hover:text-white transition cursor-pointer">Wide 40–95%</button>
+            </div>
+
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs">
+              <span class="text-slate-400">Implied Fair Band:</span>
+              <span id="impliedOddsHelper" class="font-mono tabular-nums font-bold text-sky-300">&approx; 1.18–1.67 fair odds</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLLAPSIBLE SECONDARY CONTROLS -->
+        <div class="pt-3 border-t border-[#1F2937]">
+          <button id="btnToggleSecondary" type="button" class="inline-flex items-center gap-2 text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer">
+            <svg id="secondaryChevron" class="w-4 h-4 text-slate-400 transition-transform rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+            </svg>
+            <span>Advanced Rules (Odds Band, Timeline, Target, Quality Filters)</span>
+          </button>
+
+          <div id="secondaryControlsWrap" class="mt-3 space-y-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-12 gap-3 items-end">
+              <!-- Optional Odds Band -->
+              <div class="col-span-2 sm:col-span-3 lg:col-span-4 rounded-xl bg-[#090D12] border border-[#1F2937] p-2.5 space-y-2">
+                <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer select-none">
+                  <input id="chkConstrainOdds" type="checkbox" class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+                  <span>Also constrain Odds Band</span>
+                </label>
+                <div id="oddsInputsWrap" class="grid grid-cols-2 gap-2 opacity-45 pointer-events-none transition">
+                  <div>
+                    <label for="inputMinOdds" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Min Odds</label>
+                    <input id="inputMinOdds" type="number" step="0.01" min="1.01" value="1.15" disabled
+                      class="w-full px-2.5 py-1.5 rounded-lg bg-[#0F141B] border border-[#1F2937] text-xs font-mono tabular-nums font-bold text-white focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <div>
+                    <label for="inputMaxOdds" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Max Odds</label>
+                    <input id="inputMaxOdds" type="number" step="0.01" min="1.01" value="1.80" disabled
+                      class="w-full px-2.5 py-1.5 rounded-lg bg-[#0F141B] border border-[#1F2937] text-xs font-mono tabular-nums font-bold text-white focus:outline-none focus:border-emerald-500" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Timeline -->
+              <div class="lg:col-span-2">
+                <label for="selectTimeline" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Timeline</label>
+                <select id="selectTimeline" class="w-full px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer">
+                  <option value="12">Next 12h</option>
+                  <option value="24" selected>Next 24h</option>
+                  <option value="48">Next 48h</option>
+                  <option value="72">Next 72h</option>
+                  <option value="0">All Upcoming</option>
+                </select>
+              </div>
+
+              <!-- Target Odds -->
+              <div class="lg:col-span-2">
+                <label for="inputTargetOdds" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Target Odds</label>
+                <div class="relative">
+                  <input id="inputTargetOdds" type="number" step="1" min="1.5" value="50"
+                    class="w-full pl-3 pr-7 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-sm font-mono tabular-nums font-extrabold text-emerald-400 focus:outline-none focus:border-emerald-500" />
+                  <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-500">x</span>
+                </div>
+              </div>
+
+              <!-- Max Legs -->
+              <div class="lg:col-span-1">
+                <label for="inputMaxLegs" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Max Legs</label>
+                <input id="inputMaxLegs" type="number" step="1" min="1" max="60" value="25"
+                  class="w-full px-2.5 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-sm font-mono tabular-nums font-bold text-white focus:outline-none focus:border-emerald-500" />
+              </div>
+
+              <!-- Strategy -->
+              <div class="col-span-2 sm:col-span-2 lg:col-span-3">
+                <label for="selectStrategy" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Strategy</label>
+                <select id="selectStrategy" class="w-full px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer">
+                  <option value="prob_desc" selected>Highest Stat Probability</option>
+                  <option value="edge_desc">Best Edge (+EV)</option>
+                  <option value="odds_desc">Highest Odds</option>
+                  <option value="earliest">Earliest Kickoff</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Target Presets + Quality Toggles -->
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">Target:</span>
+                <button type="button" data-target-preset="5" class="target-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer">5x</button>
+                <button type="button" data-target-preset="10" class="target-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer">10x</button>
+                <button type="button" data-target-preset="50" class="target-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-bold border bg-emerald-500/15 border-emerald-500/40 text-emerald-300 transition cursor-pointer">50x</button>
+                <button type="button" data-target-preset="500" class="target-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer">500x</button>
+                <button type="button" data-target-preset="10000" class="target-preset-btn px-2.5 py-1 rounded-lg text-xs font-mono tabular-nums font-semibold border bg-[#090D12] border-[#1F2937] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300 transition cursor-pointer">10000x</button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-medium text-slate-200 cursor-pointer select-none">
+                  <input id="chkExcludeSrl" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+                  <span>Exclude SRL / Virtual</span>
+                </label>
+                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-medium text-slate-200 cursor-pointer select-none">
+                  <input id="chkExcludeAmateur" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+                  <span>Exclude Amateur / Youth</span>
+                </label>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-[#090D12] border border-[#1F2937]">
+                  <label for="selectLeadTime" class="text-xs font-medium text-slate-400">Min Lead</label>
+                  <select id="selectLeadTime" class="bg-transparent text-xs font-bold text-emerald-400 focus:outline-none cursor-pointer py-0.5">
+                    <option value="0" class="bg-[#0F141B]">0m</option>
+                    <option value="15" class="bg-[#0F141B]">15m</option>
+                    <option value="30" selected class="bg-[#0F141B]">30m</option>
+                    <option value="60" class="bg-[#0F141B]">60m</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PRIMARY ACTION BAR -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3.5 border-t border-[#1F2937]">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btnScanLive" type="button"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#090D12] hover:bg-[#151C26] border border-[#1F2937] hover:border-sky-500/50 text-slate-100 font-semibold text-xs sm:text-sm transition cursor-pointer">
+              <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <span>Scan Live Odds</span>
+            </button>
+
+            <button id="btnAutoBuild" type="button"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-xs sm:text-sm transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+              </svg>
+              <span>Auto-Build to Target</span>
+            </button>
+
+            <button id="btnPipeline" type="button"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D12] font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+              </svg>
+              <span>Scan + Auto-Build + Mint</span>
+            </button>
+          </div>
+
+          <div id="actionFeedback" class="text-xs text-slate-400 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span>Ready — pre-loaded with multi-sport fixtures, Goal Kicks, 3-Pointers &amp; Rebounds.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2-COLUMN WORKSPACE ==================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- ==================== LEFT COLUMN (8 COLS ~66%) ==================== -->
+      <section class="lg:col-span-8 space-y-3.5 min-w-0">
+
+        <!-- 5 Workspace Tabs -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1.5 rounded-2xl bg-[#0F141B] border border-[#1F2937]">
+          <button type="button" data-main-tab="pool" class="main-tab-btn py-2.5 px-2.5 rounded-xl text-xs font-bold transition cursor-pointer bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Live Match Pool</button>
+          <button type="button" data-main-tab="clv" class="main-tab-btn py-2.5 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">CLV &amp; Calibration Lab</button>
+          <button type="button" data-main-tab="splitter" class="main-tab-btn py-2.5 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">Slip Splitter</button>
+          <button type="button" data-main-tab="converter" class="main-tab-btn py-2.5 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">Code Converter</button>
+          <button type="button" data-main-tab="methodology" class="main-tab-btn col-span-2 sm:col-span-1 py-2.5 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">Stat Methodology</button>
+        </div>
+
+        <!-- ==================== TAB 1: LIVE MATCH POOL ==================== -->
+        <div id="panelPool" class="space-y-3.5">
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-3.5 space-y-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="relative flex-1">
+                <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+                <input id="inputSearch" type="text" placeholder="Search team, league, Goal Kicks, 3-Pointers, Rebounds..."
+                  class="w-full pl-9 pr-8 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+                <button id="btnClearSearch" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1 cursor-pointer" aria-label="Clear search">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+
+              <div class="inline-flex items-center justify-between sm:justify-center gap-2 px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-medium text-slate-300 shrink-0">
+                <span class="text-slate-400">Matching:</span>
+                <span id="poolMatchingCount" class="font-mono tabular-nums font-bold text-emerald-400">0</span>
+                <span class="text-slate-600">/</span>
+                <span id="poolTotalCount" class="font-mono tabular-nums font-bold text-slate-200">0</span>
+                <span id="poolSportSplit" class="text-[11px] font-mono tabular-nums text-slate-400"></span>
+              </div>
+            </div>
+
+            <!-- Market Filter Chips -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="marketPills" class="flex flex-wrap items-center gap-1.5"></div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnAddVisible" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-400 hover:bg-emerald-500/10 transition cursor-pointer">Add All Matching</button>
+                <button id="btnCleanSlip" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 transition cursor-pointer">Sync Slip</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Match Table -->
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] overflow-hidden shadow-lg shadow-black/25">
+            <div class="hidden xl:grid grid-cols-12 gap-3 px-4 py-2.5 bg-[#151C26]/80 border-b border-[#1F2937] text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div class="col-span-5">Fixture, Outcome Picker &amp; On-Demand Props</div>
+              <div class="col-span-4">Stat Prob % (Fair · Model · Vig · Edge)</div>
+              <div class="col-span-1 text-right">Odds</div>
+              <div class="col-span-2 text-right">Action</div>
+            </div>
+
+            <div id="matchPoolList" class="divide-y divide-[#1F2937]"></div>
+
+            <div id="matchPoolEmpty" class="hidden py-12 px-6 text-center space-y-2.5">
+              <p class="text-sm font-semibold text-slate-200">No outcomes match your current probability, prop, or vig filters</p>
+              <p class="text-xs text-slate-400 max-w-md mx-auto">Widen your probability band, switch Market Chip to <strong>All</strong>, or click <strong>Scan Live Odds</strong>.</p>
+              <button id="btnResetPoolFilters" type="button" class="px-3.5 py-1.5 rounded-xl bg-[#151C26] hover:bg-slate-800 border border-[#334155] text-xs font-semibold text-slate-200 transition cursor-pointer">
+                Reset to Wide 40–95%
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 2: CLV & CALIBRATION LAB ==================== -->
+        <div id="panelClv" class="hidden space-y-4">
+
+          <!-- Action Header -->
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-extrabold text-white">SQLite CLV &amp; Calibration Lab</h2>
+                <span id="clvSourceBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">Local Demo Mode</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">Track Closing Line Value (CLV), Brier Skill Score, and probability calibration across logged forecasts.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnRefreshAnalytics" type="button" class="px-3 py-2 rounded-xl bg-[#151C26] hover:bg-slate-800 border border-[#1F2937] text-xs font-semibold text-slate-200 transition cursor-pointer">Refresh Analytics</button>
+              <button id="btnRefreshClv" type="button" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-xs font-bold text-sky-300 transition cursor-pointer">Check Closing Lines (CLV)</button>
+              <button id="btnExportCsv" type="button" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-bold text-emerald-300 transition cursor-pointer">Export CSV</button>
+            </div>
+          </div>
+
+          <!-- Top KPI Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Logged Forecasts</p>
+              <p id="kpiTotalLogged" class="text-xl font-mono tabular-nums font-extrabold text-white mt-1">0</p>
+              <p id="kpiPendingGraded" class="text-[11px] font-mono text-slate-400 mt-0.5">0 graded · 0 pending</p>
+            </div>
+            <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg CLV %</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <p id="kpiAvgClv" class="text-xl font-mono tabular-nums font-extrabold text-emerald-400">+0.00%</p>
+                <span id="kpiClvTStat" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#151C26] text-sky-300 border border-[#1F2937]">t=0.00</span>
+              </div>
+              <p id="kpiClvTracked" class="text-[11px] font-mono text-slate-400 mt-0.5">0 closing lines</p>
+            </div>
+            <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Brier Skill Score</p>
+              <p id="kpiBss" class="text-xl font-mono tabular-nums font-extrabold text-sky-300 mt-1">0.000</p>
+              <p id="kpiBrierVsMarket" class="text-[11px] font-mono text-slate-400 mt-0.5">0.000 vs 0.000 mkt</p>
+            </div>
+            <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg (Outcome − Price)</p>
+              <p id="kpiOutcomeMinusPrice" class="text-xl font-mono tabular-nums font-extrabold text-white mt-1">+0.0%</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Realized edge</p>
+            </div>
+            <div class="col-span-2 sm:col-span-1 rounded-2xl bg-[#0F141B] border border-[#1F2937] p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Log Loss</p>
+              <p id="kpiLogLoss" class="text-xl font-mono tabular-nums font-extrabold text-amber-300 mt-1">0.000</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Lower is sharper</p>
+            </div>
+          </div>
+
+          <!-- Calibration Table & Bar Comparison -->
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] overflow-hidden">
+            <div class="px-4 py-3 border-b border-[#1F2937] bg-[#151C26]/70 flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Probability Calibration by Bin (Predicted vs Actual Hit Rate)</span>
+              <span class="text-[11px] text-slate-400">Sky = Forecast · Emerald = Actual</span>
+            </div>
+            <div id="calibrationBinsContainer" class="p-4 space-y-3"></div>
+          </div>
+
+          <!-- Logged Forecasts Table -->
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] overflow-hidden">
+            <div class="px-4 py-3 border-b border-[#1F2937] bg-[#151C26]/70 flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Logged Forecasts &amp; One-Click Grading</span>
+              <span class="text-[11px] text-slate-400">Grade settled legs to update Brier &amp; Calibration</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#090D12] text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-[#1F2937]">
+                  <tr>
+                    <th class="px-3.5 py-2.5">Kickoff</th>
+                    <th class="px-3.5 py-2.5">Match &amp; Selection</th>
+                    <th class="px-3.5 py-2.5 text-right">Entry</th>
+                    <th class="px-3.5 py-2.5 text-right">Close</th>
+                    <th class="px-3.5 py-2.5 text-right">CLV %</th>
+                    <th class="px-3.5 py-2.5 text-right">Prob %</th>
+                    <th class="px-3.5 py-2.5 text-right">Brier</th>
+                    <th class="px-3.5 py-2.5 text-right">Grade</th>
+                  </tr>
+                </thead>
+                <tbody id="forecastsTableBody" class="divide-y divide-[#1F2937]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 3: SLIP SPLITTER ==================== -->
+        <div id="panelSplitter" class="hidden space-y-3.5">
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-4 flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end gap-3">
+              <div>
+                <label for="splitMode" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Split Method</label>
+                <select id="splitMode" class="px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer">
+                  <option value="count">N Balanced Tickets</option>
+                  <option value="target">Max Target Odds per Ticket</option>
+                </select>
+              </div>
+              <div id="splitCountWrap">
+                <label for="splitCountInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tickets (N)</label>
+                <input id="splitCountInput" type="number" min="2" max="15" value="3" class="w-24 px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-mono tabular-nums font-bold text-emerald-400 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div id="splitTargetWrap" class="hidden">
+                <label for="splitTargetInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Max Odds / Ticket</label>
+                <input id="splitTargetInput" type="number" min="1.5" step="1" value="6" class="w-28 px-3 py-2 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-mono tabular-nums font-bold text-emerald-400 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <button id="btnGenerateSplits" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D12] font-bold text-xs transition cursor-pointer">Recalculate Splits</button>
+            </div>
+            <div class="text-xs text-slate-400">
+              Splitting <strong id="splitterLegCount" class="font-mono tabular-nums text-white">0</strong> active legs
+            </div>
+          </div>
+          <div id="splitGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- ==================== TAB 4: CODE CONVERTER ==================== -->
+        <div id="panelConverter" class="hidden space-y-4">
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-white">Booking Code Converter</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Convert SportyBet, MSport, Football.com, and BangBet codes via <span class="font-mono">POST /</span>.</p>
+            </div>
+            <form id="converterForm" class="space-y-4">
+              <div>
+                <label for="convCodeInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Source Booking Code</label>
+                <input id="convCodeInput" type="text" required placeholder="e.g. UPZCEG"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-sm font-mono font-bold uppercase text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 items-end">
+                <div class="sm:col-span-5">
+                  <label for="convFromSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">From Bookmaker</label>
+                  <select id="convFromSelect" class="w-full px-3 py-2.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer"></select>
+                </div>
+                <div class="sm:col-span-1 flex justify-center">
+                  <button id="btnSwapBookies" type="button" title="Swap" class="w-10 h-10 rounded-xl bg-[#090D12] hover:bg-[#151C26] border border-[#1F2937] text-slate-300 hover:text-emerald-400 flex items-center justify-center transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+                  </button>
+                </div>
+                <div class="sm:col-span-5">
+                  <label for="convToSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">To Bookmaker</label>
+                  <select id="convToSelect" class="w-full px-3 py-2.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs sm:text-sm font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer"></select>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p id="convBookiesMeta" class="text-[11px] text-slate-500">Default bookie directory loaded — click Check to sync live /bookies.</p>
+                <button id="btnConvertCode" type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D12] font-extrabold text-sm shadow-lg shadow-emerald-500/15 transition cursor-pointer">
+                  Convert Booking Code
+                </button>
+              </div>
+            </form>
+            <div id="convResultBox" class="hidden rounded-2xl border p-4"></div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 5: STAT METHODOLOGY ==================== -->
+        <div id="panelMethodology" class="hidden space-y-4">
+          <div class="rounded-2xl bg-[#0F141B] border border-[#1F2937] p-5 space-y-5">
+            <div>
+              <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-sky-400">Quantitative Architecture v3</span>
+              <h2 class="text-lg font-extrabold text-white mt-0.5">Statistical Models, Props, CLV &amp; Fractional Kelly</h2>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                AccaForge Live v3 closes the full quantitative loop: <span class="font-mono text-emerald-300">Price &rarr; De-Vig &amp; Model &rarr; Error-Adjusted Edge &rarr; CLV &amp; Brier Evidence &rarr; Quarter-Kelly Sizing</span>.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="rounded-2xl bg-[#090D12] border border-[#1F2937] p-4 space-y-2">
+                <h3 class="text-sm font-bold text-sky-300">1. Power Method De-Vigging</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Solves for the unique exponent <span class="font-mono text-white">k &ge; 1</span> such that <span class="font-mono text-emerald-300">&Sigma;(1/O<sub>i</sub>)<sup>k</sup> = 1</span>. Unlike linear division, this shifts more bookmaker margin onto longshots, correcting favorite-longshot bias.</p>
+              </div>
+
+              <div class="rounded-2xl bg-[#090D12] border border-[#1F2937] p-4 space-y-2">
+                <h3 class="text-sm font-bold text-emerald-300">2. Football Poisson &amp; Goal-Kick Modeling</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Calibrates team expected goals <span class="font-mono text-white">(&lambda;<sub>H</sub>, &lambda;<sub>A</sub>)</span> for 1X2, Double Chance, O/U, and GG/NG, and applies count-distribution (Poisson / Negative-Binomial) dispersion for <strong>Total Goal Kicks</strong> props.</p>
+              </div>
+
+              <div class="rounded-2xl bg-[#090D12] border border-[#1F2937] p-4 space-y-2">
+                <h3 class="text-sm font-bold text-amber-300">3. Basketball Gaussian, 3PT &amp; Rebound Props</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Models point margin <span class="font-mono text-white">&Delta; ~ N(&mu;, 12.0<sup>2</sup>)</span> and total points <span class="font-mono text-white">T ~ N(&mu;, 17.5<sup>2</sup>)</span>, extending normal approximations to pace-driven <strong>Total 3-Pointers Made</strong> and <strong>Total Rebounds</strong> lines.</p>
+              </div>
+
+              <div class="rounded-2xl bg-[#090D12] border border-[#1F2937] p-4 space-y-2">
+                <h3 class="text-sm font-bold text-sky-300">4. CLV t-Statistic &amp; Brier Skill Score</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">Closing Line Value <span class="font-mono text-emerald-300">CLV = P<sub>close</sub> &minus; P<sub>entry</sub></span> detects true edge far faster than win rate. <span class="font-mono text-white">BSS = 1 &minus; (Brier<sub>model</sub> / Brier<sub>market</sub>)</span> proves whether forecasts beat the market.</p>
+              </div>
+
+              <div class="md:col-span-2 rounded-2xl bg-[#090D12] border border-[#1F2937] p-4 space-y-2">
+                <h3 class="text-sm font-bold text-emerald-300">5. Error-Adjusted Quarter-Kelly &amp; Monte Carlo Drawdowns</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                  Before sizing, AccaForge subtracts your <strong>Model Error Buffer</strong> from <em>each leg</em> and then multiplies: <span class="font-mono text-white">p<sub>adj</sub> = &prod;(p<sub>i</sub> &minus; err)</span>. Only if <span class="font-mono text-emerald-300">b&middot;p<sub>adj</sub> &minus; (1 &minus; p<sub>adj</sub>) &gt; 0</span> does it recommend a Fractional Kelly stake (<span class="font-mono">0.25x</span> default, capped at Max Slip Cap %). When compounded accumulator vig turns EV negative, the sizer honestly flags <strong>No Positive EV — Size as Recreational/Small</strong>.
+                </p>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                  <strong class="text-amber-300">Limitation:</strong> the combined hit probability assumes legs are independent. Positively correlated legs (e.g. several "Over" props on high-pace games the same night) make the true acca risk higher than shown. Keep the error buffer generous on prop-heavy slips.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIGHT COLUMN (4 COLS ~34%): STICKY BETSLIP & KELLY RISK PANEL ==================== -->
+      <div id="mobileSlipBackdrop" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+      <aside id="betslipDrawer"
+        class="fixed inset-x-0 bottom-0 z-50 max-h-[92vh] translate-y-full transition-transform duration-300 ease-out
+               lg:inset-auto lg:z-10 lg:max-h-none lg:translate-y-0 lg:col-span-4 lg:sticky lg:top-20">
+        <div class="rounded-t-3xl lg:rounded-2xl bg-[#0F141B] border border-[#1F2937] shadow-2xl shadow-black/60 flex flex-col max-h-[92vh] lg:max-h-[calc(100vh-5.5rem)] overflow-hidden">
+
+          <!-- Mobile Drawer Header -->
+          <div class="lg:hidden flex items-center justify-between px-4 py-3 border-b border-[#1F2937] bg-[#090D12] shrink-0">
+            <span class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Betslip &amp; Kelly Risk Panel
+            </span>
+            <button id="btnCloseDrawer" type="button" class="p-1.5 rounded-lg bg-[#151C26] text-slate-300 hover:text-white cursor-pointer" aria-label="Close">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+
+          <!-- Scrollable Right Panel Content -->
+          <div class="flex-1 overflow-y-auto divide-y divide-[#1F2937]">
+
+            <!-- BLOCK A: BOOKING CODE & MINT CTA -->
+            <div class="p-4 space-y-3 bg-gradient-to-b from-[#090D12] to-[#0F141B]">
+              <div class="rounded-2xl bg-[#090D12] border border-emerald-500/35 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Football.com Booking Code</span>
+                  <span id="mintedCodeTag" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#151C26] text-slate-300 border border-[#1F2937]">Ready to Mint</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span id="mintedCodeValue" class="text-2xl sm:text-3xl font-mono tabular-nums font-extrabold tracking-widest text-emerald-400 select-all">------</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btnCopyMintedCode" type="button" disabled class="px-2.5 py-1.5 rounded-xl bg-[#151C26] hover:bg-slate-800 disabled:opacity-40 border border-[#1F2937] text-xs font-semibold text-white transition cursor-pointer">Copy</button>
+                    <a id="linkOpenMintedUrl" href="https://www.football.com/ng/" target="_blank" rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-bold text-emerald-300 transition">
+                      <span>Open</span>
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-300 cursor-pointer select-none px-1">
+                <input id="chkAutoLogClv" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+                <span>Auto-Log to SQLite CLV Tracker on Mint</span>
+              </label>
+
+              <button id="btnMintCode" type="button"
+                class="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-[#090D12] font-extrabold text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition cursor-pointer">
+                <svg id="mintSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <span id="mintBtnLabel">Mint Football.com Code</span>
+              </button>
+
+              <div id="mintStatusBox" class="hidden rounded-xl px-3 py-2 text-xs font-medium leading-relaxed"></div>
+
+              <!-- Ticket Stats Grid -->
+              <div class="grid grid-cols-2 gap-2">
+                <div class="rounded-xl bg-[#090D12] border border-[#1F2937] p-2.5">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Combined Odds</p>
+                  <p id="statCombinedOdds" class="text-lg font-mono tabular-nums font-extrabold text-emerald-400 mt-0.5 truncate">0.00x</p>
+                </div>
+                <div class="rounded-xl bg-[#090D12] border border-[#1F2937] p-2.5">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Legs Split</p>
+                  <p id="statLegs" class="text-xs sm:text-sm font-mono tabular-nums font-extrabold text-white mt-1 truncate">0</p>
+                </div>
+                <div class="rounded-xl bg-[#090D12] border border-[#1F2937] p-2.5">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Avg Stat Prob</p>
+                  <p id="statAvgProb" class="text-base font-mono tabular-nums font-extrabold text-sky-300 mt-0.5">0.0%</p>
+                </div>
+                <div class="rounded-xl bg-[#090D12] border border-[#1F2937] p-2.5">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Avg Bookie Vig</p>
+                  <p id="statAvgVig" class="text-base font-mono tabular-nums font-bold text-slate-200 mt-0.5">0.0%</p>
+                </div>
+                <div class="col-span-2 rounded-xl bg-[#090D12] border border-sky-500/25 p-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-sky-400">True Combined Hit Prob</p>
+                    <p id="statTrueHitProb" class="text-base font-mono tabular-nums font-extrabold text-white mt-0.5">0%</p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Raw Implied (w/ Vig)</p>
+                    <p id="statRawImpliedProb" class="text-xs font-mono tabular-nums font-bold text-slate-400 mt-0.5">0%</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BLOCK B: QUARTER-KELLY & MONTE CARLO RISK SIZER -->
+            <div class="p-4 space-y-3 bg-[#0F141B]">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Quarter-Kelly &amp; Monte Carlo Sizer</h3>
+                <span class="text-[10px] font-mono text-slate-400">Error-Adjusted EV</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="inputBankroll" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Bankroll</label>
+                  <input id="inputBankroll" type="number" min="100" step="1000" value="100000"
+                    class="w-full px-2.5 py-1.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-mono tabular-nums font-bold text-white focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label for="selectKellyFraction" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Kelly Fraction</label>
+                  <select id="selectKellyFraction" class="w-full px-2.5 py-1.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer">
+                    <option value="0.10">0.10x Conservative</option>
+                    <option value="0.25" selected>0.25x Quarter Kelly</option>
+                    <option value="0.50">0.50x Half Kelly</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="inputMaxSlipCap" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Max Slip Cap %</label>
+                  <input id="inputMaxSlipCap" type="number" min="0.5" max="25" step="0.5" value="5"
+                    class="w-full px-2.5 py-1.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-mono tabular-nums font-bold text-white focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label for="inputErrorBuffer" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Error Buffer %</label>
+                  <input id="inputErrorBuffer" type="number" min="0" max="15" step="0.5" value="2.0"
+                    class="w-full px-2.5 py-1.5 rounded-xl bg-[#090D12] border border-[#1F2937] text-xs font-mono tabular-nums font-bold text-amber-300 focus:outline-none focus:border-amber-500" />
+                </div>
+              </div>
+
+              <!-- Kelly Output Box -->
+              <div id="kellyOutputCard" class="rounded-xl bg-[#090D12] border border-[#1F2937] p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-slate-400">Recommended Stake</span>
+                  <span id="kellyStakeOut" class="text-base font-mono tabular-nums font-extrabold text-emerald-400">0.00</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                  <span class="text-slate-400">Adj Edge: <strong id="kellyAdjEdge" class="text-slate-200">0.00%</strong></span>
+                  <span class="text-slate-400">EV: <strong id="kellyEvOut" class="text-slate-200">0.00%</strong></span>
+                  <span class="text-slate-400">f*: <strong id="kellyPctOut" class="text-sky-300">0.00%</strong></span>
+                </div>
+                <div id="kellyHonestyBanner" class="hidden rounded-lg bg-orange-500/10 border border-orange-500/35 px-2.5 py-1.5 text-[11px] font-semibold text-orange-300">
+                  No Positive EV — Size as Recreational/Small
+                </div>
+              </div>
+
+              <!-- Monte Carlo Controls & Chart -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="inline-flex rounded-lg bg-[#090D12] border border-[#1F2937] p-0.5 text-[10px] font-bold">
+                    <button type="button" data-mc-mode="singles" class="mc-mode-btn px-2 py-1 rounded-md bg-sky-500/20 text-sky-300 cursor-pointer">Singles Avg</button>
+                    <button type="button" data-mc-mode="acca" class="mc-mode-btn px-2 py-1 rounded-md text-slate-400 hover:text-slate-200 cursor-pointer">Full Acca</button>
+                  </div>
+                  <button id="btnRunMonteCarlo" type="button"
+                    class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-[11px] font-bold text-sky-300 transition cursor-pointer">
+                    Run 2,000-Path Monte Carlo
+                  </button>
+                </div>
+
+                <!-- Responsive Canvas Equity Fan Chart -->
+                <div id="mcCanvasWrap" class="rounded-xl bg-[#090D12] border border-[#1F2937] p-2">
+                  <canvas id="mcCanvas" class="w-full h-36 block"></canvas>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums">
+                  <div class="rounded-lg bg-[#090D12] border border-[#1F2937] px-2.5 py-1.5 flex justify-between">
+                    <span class="text-slate-400">Median End:</span>
+                    <strong id="mcMedianEnd" class="text-emerald-300">--</strong>
+                  </div>
+                  <div class="rounded-lg bg-[#090D12] border border-[#1F2937] px-2.5 py-1.5 flex justify-between">
+                    <span class="text-slate-400">5th Pct:</span>
+                    <strong id="mcP5End" class="text-amber-300">--</strong>
+                  </div>
+                  <div class="rounded-lg bg-[#090D12] border border-[#1F2937] px-2.5 py-1.5 flex justify-between">
+                    <span class="text-slate-400">Med DD:</span>
+                    <strong id="mcMedDD" class="text-slate-200">--</strong>
+                  </div>
+                  <div class="rounded-lg bg-[#090D12] border border-[#1F2937] px-2.5 py-1.5 flex justify-between">
+                    <span class="text-slate-400">1-in-20 DD:</span>
+                    <strong id="mcWorstDD" class="text-rose-400">--</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BLOCK C: ACTIVE LEGS LIST -->
+            <div class="p-3.5 space-y-2">
+              <div class="flex items-center justify-between px-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Legs</span>
+                <div class="flex items-center gap-2">
+                  <button id="btnCopyTextSlip" type="button" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer">Copy Text</button>
+                  <button id="btnClearSlip" type="button" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 cursor-pointer">Clear Slip</button>
+                </div>
+              </div>
+              <div id="slipLegsList" class="space-y-2 max-h-64 overflow-y-auto pr-0.5"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== MOBILE STICKY BOTTOM BAR ==================== -->
+  <div class="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-[#090D12]/95 backdrop-blur-md border-t border-[#1F2937] px-4 py-3 flex items-center justify-between gap-3">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <span id="mobileSlipLegs" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-mono tabular-nums font-bold">0 Legs</span>
+        <span id="mobileSlipHit" class="text-xs font-mono tabular-nums font-semibold text-sky-300">Hit: 0%</span>
+      </div>
+      <p id="mobileSlipOdds" class="text-base font-mono tabular-nums font-extrabold text-white mt-0.5">0.00x</p>
+    </div>
+    <button id="btnOpenDrawer" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#090D12] font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer shrink-0">
+      Betslip &amp; Kelly
+    </button>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/app.js"></script>
+  </script>
+</body>
+</html>
